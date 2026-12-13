@@ -41,8 +41,6 @@ jobs:
         run: dotnet test tests/NoaChess.Engine.Tests/NoaChess.Engine.Tests.csproj -c Release
 
       - name: Publish C# UCI engine with NativeAOT
-        env:
-          ANDROID_API_LEVEL: '24'
         run: bash tools/publish-android-aot.sh "$GITHUB_WORKSPACE/artifacts/android-arm64-native-aot"
 
       - name: Upload standalone ARM64 executable
