@@ -30,8 +30,13 @@ public sealed class UciDebugLogTests
     {
         string path = Path.Combine(Path.GetTempPath(), $"noachess-{Guid.NewGuid():N}.log");
         var output = new StringWriter();
+        // The active log path is a regular file. Trying to create a child
+        // beneath it is invalid on both Windows and Unix-like systems.
+        // Avoid Windows-only invalid-path characters ("?:\\") because
+        // Linux treats them as ordinary filename characters.
+        string invalidPath = Path.Combine(path, "invalid.log");
         string commands = $"setoption name Debug Log File value {path}\n"
-                        + "setoption name Debug Log File value ?:\\invalid.log\n"
+                        + $"setoption name Debug Log File value {invalidPath}\n"
                         + "isready\n"
                         + "setoption name Debug Log File value <empty>\n"
                         + "quit\n";
