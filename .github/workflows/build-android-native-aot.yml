@@ -1,0 +1,54 @@
+name: Build NoaChess Android NativeAOT
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64-native-aot:
+    name: Android Bionic ARM64 (C# NativeAOT)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Android NDK r27c
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools ndk;27.2.12479018'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Test Core
+        run: dotnet test tests/NoaChess.Core.Tests/NoaChess.Core.Tests.csproj -c Release
+
+      - name: Test Engine
+        run: dotnet test tests/NoaChess.Engine.Tests/NoaChess.Engine.Tests.csproj -c Release
+
+      - name: Publish C# UCI engine with NativeAOT
+        env:
+          ANDROID_API_LEVEL: '24'
+        run: bash tools/publish-android-aot.sh "$GITHUB_WORKSPACE/artifacts/android-arm64-native-aot"
+
+      - name: Upload standalone ARM64 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoaChess-Android-ARM64-NativeAOT
+          path: artifacts/android-arm64-native-aot/NoaChess.UCI
+          if-no-files-found: error
+          retention-days: 30
