@@ -6,7 +6,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT="$ROOT/src/NoaChess.UCI/NoaChess.UCI.csproj"
 NDK_VERSION="27.2.12479018"
-API_LEVEL="${ANDROID_API_LEVEL:-24}"
 OUT_DIR="${1:-$ROOT/artifacts/android-arm64-native-aot}"
 
 if ! command -v dotnet >/dev/null 2>&1; then
@@ -30,26 +29,33 @@ if [[ -z "$NDK_ROOT" ]]; then
 fi
 
 TOOLCHAIN_BIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
-TARGET_CC="$TOOLCHAIN_BIN/aarch64-linux-android${API_LEVEL}-clang"
-TARGET_CXX="$TOOLCHAIN_BIN/aarch64-linux-android${API_LEVEL}-clang++"
-
-if [[ ! -x "$TARGET_CC" || ! -x "$TARGET_CXX" ]]; then
-  echo "error: Android NDK $NDK_VERSION Linux x86_64 toolchain was not found." >&2
-  echo "looked for: $TARGET_CC and $TARGET_CXX" >&2
+if [[ ! -x "$TOOLCHAIN_BIN/clang" || ! -x "$TOOLCHAIN_BIN/clang++" ]]; then
+  echo "error: Android NDK $NDK_VERSION Linux x86_64 LLVM toolchain was not found." >&2
+  echo "looked for: $TOOLCHAIN_BIN/clang and $TOOLCHAIN_BIN/clang++" >&2
   exit 1
 fi
 
-# NativeAOT invokes clang by its conventional name. Put API-specific NDK
-# wrappers first so its C/C++ compilation targets Android Bionic, not the host.
-WRAPPER_DIR="$(mktemp -d)"
-trap 'rm -rf "$WRAPPER_DIR"' EXIT
-ln -s "$TARGET_CC" "$WRAPPER_DIR/clang"
-ln -s "$TARGET_CXX" "$WRAPPER_DIR/clang++"
-export PATH="$WRAPPER_DIR:$TOOLCHAIN_BIN:$PATH"
-export CC="$WRAPPER_DIR/clang"
-export CXX="$WRAPPER_DIR/clang++"
-export AR="$TOOLCHAIN_BIN/llvm-ar"
-export RANLIB="$TOOLCHAIN_BIN/llvm-ranlib"
+# IMPORTANT: NativeAOT's Bionic target invokes `clang`/`clang++` itself.
+# Put the NDK's REAL compiler binaries first on PATH. Do not create aliases or
+# symlinks named clang/clang++ to the API-specific *-clang shell wrappers:
+# those wrappers may resolve clang through PATH and recurse into themselves.
+export PATH="$TOOLCHAIN_BIN:$PATH"
+unset CC CXX
+
+if [[ "$(command -v clang)" != "$TOOLCHAIN_BIN/clang" ]]; then
+  echo "error: PATH did not select the Android NDK clang compiler." >&2
+  echo "selected: $(command -v clang || true)" >&2
+  exit 1
+fi
+if [[ "$(command -v clang++)" != "$TOOLCHAIN_BIN/clang++" ]]; then
+  echo "error: PATH did not select the Android NDK clang++ compiler." >&2
+  echo "selected: $(command -v clang++ || true)" >&2
+  exit 1
+fi
+
+echo "Using Android NDK clang: $(command -v clang)"
+echo "Using Android NDK clang++: $(command -v clang++)"
+clang --version | head -n 1
 
 if [[ -z "$OUT_DIR" || "$OUT_DIR" == "/" || "$OUT_DIR" == "$ROOT" ]]; then
   echo "error: refusing unsafe publish output directory: '$OUT_DIR'" >&2
@@ -60,9 +66,8 @@ mkdir -p "$(dirname "$OUT_DIR")"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
-# This is the upstream UCI executable and its project references. The
-# linux-bionic-arm64 RID is the NativeAOT target for standalone Android
-# command-line executables; android-arm64 is for Android app packaging.
+# linux-bionic-arm64 is the NativeAOT RID for standalone Android command-line
+# executables. The Android NDK toolchain is selected through PATH above.
 dotnet publish "$PROJECT" \
   --configuration Release \
   --runtime linux-bionic-arm64 \
@@ -102,5 +107,5 @@ fi
 
 echo "NativeAOT Android Bionic ARM64 executable verified: $BINARY"
 if [[ ! -f "$ROOT/src/NoaChess.UCI/Resources/noa-embedded.noannue" ]]; then
-  echo "note: no noa-embedded.noannue was present in the source archive; this build uses the engine's classical-evaluation fallback unless an NNUE model is supplied separately."
+  echo "note: no noa-embedded.noannue was present in the source archive; the engine uses its classical-evaluation fallback unless an NNUE model is supplied separately."
 fi
