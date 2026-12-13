@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Publish the existing NoaChess C# UCI host as a standalone Android Bionic
+# ARM64 NativeAOT executable. Run from any working directory.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT="$ROOT/src/NoaChess.UCI/NoaChess.UCI.csproj"
+NDK_VERSION="27.2.12479018"
+API_LEVEL="${ANDROID_API_LEVEL:-24}"
+OUT_DIR="${1:-$ROOT/artifacts/android-arm64-native-aot}"
+
+if ! command -v dotnet >/dev/null 2>&1; then
+  echo "error: .NET SDK 10 is required (dotnet was not found)." >&2
+  exit 1
+fi
+
+if [[ ! -f "$PROJECT" ]]; then
+  echo "error: NoaChess UCI project was not found at: $PROJECT" >&2
+  exit 1
+fi
+
+NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+if [[ -z "$NDK_ROOT" ]]; then
+  SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+  if [[ -z "$SDK_ROOT" ]]; then
+    echo "error: set ANDROID_NDK_HOME or ANDROID_SDK_ROOT/ANDROID_HOME." >&2
+    exit 1
+  fi
+  NDK_ROOT="$SDK_ROOT/ndk/$NDK_VERSION"
+fi
+
+TOOLCHAIN_BIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+TARGET_CC="$TOOLCHAIN_BIN/aarch64-linux-android${API_LEVEL}-clang"
+TARGET_CXX="$TOOLCHAIN_BIN/aarch64-linux-android${API_LEVEL}-clang++"
+
+if [[ ! -x "$TARGET_CC" || ! -x "$TARGET_CXX" ]]; then
+  echo "error: Android NDK $NDK_VERSION Linux x86_64 toolchain was not found." >&2
+  echo "looked for: $TARGET_CC and $TARGET_CXX" >&2
+  exit 1
+fi
+
+# NativeAOT invokes clang by its conventional name. Put API-specific NDK
+# wrappers first so its C/C++ compilation targets Android Bionic, not the host.
+WRAPPER_DIR="$(mktemp -d)"
+trap 'rm -rf "$WRAPPER_DIR"' EXIT
+ln -s "$TARGET_CC" "$WRAPPER_DIR/clang"
+ln -s "$TARGET_CXX" "$WRAPPER_DIR/clang++"
+export PATH="$WRAPPER_DIR:$TOOLCHAIN_BIN:$PATH"
+export CC="$WRAPPER_DIR/clang"
+export CXX="$WRAPPER_DIR/clang++"
+export AR="$TOOLCHAIN_BIN/llvm-ar"
+export RANLIB="$TOOLCHAIN_BIN/llvm-ranlib"
+
+if [[ -z "$OUT_DIR" || "$OUT_DIR" == "/" || "$OUT_DIR" == "$ROOT" ]]; then
+  echo "error: refusing unsafe publish output directory: '$OUT_DIR'" >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$OUT_DIR")"
+rm -rf "$OUT_DIR"
+mkdir -p "$OUT_DIR"
+
+# This is the upstream UCI executable and its project references. The
+# linux-bionic-arm64 RID is the NativeAOT target for standalone Android
+# command-line executables; android-arm64 is for Android app packaging.
+dotnet publish "$PROJECT" \
+  --configuration Release \
+  --runtime linux-bionic-arm64 \
+  --self-contained true \
+  --output "$OUT_DIR" \
+  -p:PublishAot=true \
+  -p:PublishAotUsingRuntimePack=true \
+  -p:DisableUnsupportedError=true \
+  -p:PublishReadyToRun=false \
+  -p:StripSymbols=true
+
+BINARY="$OUT_DIR/NoaChess.UCI"
+if [[ ! -f "$BINARY" ]]; then
+  echo "error: NativeAOT publish completed but expected executable is missing: $BINARY" >&2
+  echo "publish directory contents:" >&2
+  find "$OUT_DIR" -maxdepth 2 -type f -printf '%P\n' >&2
+  exit 1
+fi
+
+chmod 755 "$BINARY"
+file "$BINARY"
+
+READELF="$TOOLCHAIN_BIN/llvm-readelf"
+if [[ ! -x "$READELF" ]]; then
+  READELF="$(command -v readelf || true)"
+fi
+if [[ -z "$READELF" ]]; then
+  echo "error: llvm-readelf/readelf is required to verify the output architecture." >&2
+  exit 1
+fi
+
+if ! "$READELF" -h "$BINARY" | grep -q 'Machine:.*AArch64'; then
+  echo "error: output is not an AArch64 ELF executable." >&2
+  "$READELF" -h "$BINARY" >&2 || true
+  exit 1
+fi
+
+echo "NativeAOT Android Bionic ARM64 executable verified: $BINARY"
+if [[ ! -f "$ROOT/src/NoaChess.UCI/Resources/noa-embedded.noannue" ]]; then
+  echo "note: no noa-embedded.noannue was present in the source archive; this build uses the engine's classical-evaluation fallback unless an NNUE model is supplied separately."
+fi
