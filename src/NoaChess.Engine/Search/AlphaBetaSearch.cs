@@ -1321,11 +1321,11 @@ public sealed class AlphaBetaSearch
             => sorted[Math.Min(sorted.Length - 1, (int)(sorted.Length * q))];
     }
 
-    // The reference's cutNode LMR term, faithful. Measured 2026-08-29: H0,
-    // -10.7 [-23.8, +2.5], LLR -3.49 over 1,077 fixed-node games
-    // (sprt_cutnode.pgn) - third burial, this time with IIR, statScore and
-    // the ttMove sub-term all present. Stays inert.
-    public bool UseCutNodeLmr;
+    // The reference's cutNode LMR term, faithful. Fourth measurement
+    // reopened the burial: at 10+0.1, one thread, +3.5 +/- 2.8 Elo over
+    // 14,865 games against off (SPRT [0, 4] H1, LOS 99.9%). On by default
+    // since v6.7.13.
+    public bool UseCutNodeLmr = true;
 
     // Contingency arm of the term above, read only when UseCutNodeLmr is on:
     // at a cut node the ttPv block takes the reference's full treatment
@@ -1333,7 +1333,22 @@ public sealed class AlphaBetaSearch
     // stored depth that reaches this one) instead of this engine's scaled
     // block. The scaling exists only to keep the ttPv base from flooring our
     // milder reductions, which a node that just took +4026 cannot suffer.
+    // Untested on its own (only UseCutNodeLmr was measured) - stays off.
     public bool UseCutNodeLmrTtPv;
+
+    // SingularRfp: reverse futility also runs inside the singular
+    // verification search. On by default since v6.7.13: 10+0.1, one thread,
+    // +5.6 +/- 4.3 Elo over 6,199 games against off (SPRT [0, 4] H1, LOS 99.7%).
+    public bool UseSingularRfp = true;
+
+    // PvQuietPrune: the forward pruning of quiet moves also runs at PV
+    // nodes. Measured +15.1 +/- 8.1 Elo over 1,871 games against off at
+    // 10+0.1, one thread (SPRT [0, 4] H1, LOS 99.98%), but it breaks
+    // WonBandTieBreakTests/LostBandResistanceTests: at PV nodes it can
+    // prune away the only move that reaches a forced mate or tablebase win
+    // within the tested depth. Left wired but OFF pending a guard (e.g.
+    // skip it near a mate/TB score) - not shipped in v6.7.13.
+    public bool UsePvQuietPrune;
 
     // 5C statScore in LMR, faithful formula at consumer scale. Measured
     // 2026-08-29: +20.9 [+7.2, +34.7], LLR +3.24, H1 over 1,099 fixed-node
@@ -1914,7 +1929,14 @@ public sealed class AlphaBetaSearch
     // previous quiet move (-18.4 over 642, H0).
     // ON since v5.9.16: fixed-node SPRT at 100,000 nodes against v5.9.14,
     // +16.6 +/- 12.2, LLR +3.00, H1 over 1,300 games (2026-09-22).
-    public bool UseTtCutoffHistory = true;
+    // OFF since v6.7.11: at the clock the bonus loses. Off against on at
+    // 10+0.1, one thread, two swapped-order instances pooled, SPRT [0, 4]:
+    // +4.3 +/- 3.4 over 13,197 games on the v6.7.8 tree (H1, LOS 99.3%) and,
+    // run again on the v6.7.10 tree, +15.3 +/- 8.3 over 1,498 games (H1). The
+    // fixed-node gain above, measured against v5.9.14, did not carry over to
+    // today's tree at the clock; whether the bonus costs time or stopped
+    // helping was not separated.
+    public bool UseTtCutoffHistory = false;
     // No FailHighDamping. The reference pulls a non-decisive fail-high toward
     // beta before storing and returning it, (score * depth + beta) /
     // (depth + 1) in the main search and about halfway (441/583 at the
@@ -2078,6 +2100,13 @@ public sealed class AlphaBetaSearch
     // since v6.7.9: 10+0.1, one thread, +12.4 +/- 8.5 Elo over 2,518 games
     // against off (two swapped-order instances pooled, SPRT [0, 6] H1, LOS 99.8%).
     public bool UseSingularDouble = true;
+
+    // QsFailHighBlend: a quiescence fail-high returns a blend toward beta,
+    // (441 * v + 583 * beta) / 1024 at stand-pat and (462 * v + 562 * beta)
+    // / 1024 at the end of the node (the reference). On by default since
+    // v6.7.12: 10+0.1, one thread, +4.3 +/- 3.0 Elo over 13,252 games against
+    // off (two swapped-order instances pooled, SPRT [0, 6] H1, LOS 100.0%).
+    public bool UseQsFailHighBlend = true;
 
     // Second SMP diversification axis, gated separately so each pays its own
     // way: helpers aspire through progressively wider windows, so the pool
@@ -4493,7 +4522,7 @@ public sealed class AlphaBetaSearch
         // 85 x (depth - improving)).
         if (!inCheck && nonPv && depth <= SearchParams.RfpDepth
             && (UsePruneLossGuard ? beta > -TbScoreBound : beta > -MateBound) && beta < MateBound
-            && excluded == Move.None
+            && (excluded == Move.None || UseSingularRfp)
             && pruningEval >= beta
             && pruningEval - SearchParams.RfpMargin * depth + (improving ? SearchParams.RfpImproving : 0)
                - (ply > 0 ? _stackStatScore[ply - 1] : 0) / SearchParams.RfpStatDiv >= beta)
@@ -5124,7 +5153,7 @@ public sealed class AlphaBetaSearch
                         && StaticExchangeEvaluator.Evaluate(board, move) < -85 * depth)
                         continue;
                 }
-                else if (isQuiet && nonPv)
+                else if (isQuiet && (nonPv || UsePvQuietPrune))
                 {
                     int ladCont = prevPiece >= 0
                         ? _contHist[0].Get(prevPiece, prevTo, ladPiece, move.To) : 0;
@@ -5176,7 +5205,7 @@ public sealed class AlphaBetaSearch
             // ---- Forward pruning of quiet moves (shallow, non-PV, not in
             //      check, at least one move already searched so a best move is
             //      guaranteed) ----
-            if (!UsePruningLadder && isQuiet && searched > 0 && nonPv && !inCheck && Math.Abs(alpha) < MateBound
+            if (!UsePruningLadder && isQuiet && searched > 0 && (nonPv || UsePvQuietPrune) && !inCheck && Math.Abs(alpha) < MateBound
                 && (!UsePruneLossGuard || bestScore > -TbScoreBound))
             {
                 // Late move pruning: once enough quiet moves have been tried at
@@ -6187,7 +6216,11 @@ public sealed class AlphaBetaSearch
             }
 
             if (bestScore >= beta)
+            {
+                if (UseQsFailHighBlend && Math.Abs(bestScore) < TbScoreBound)
+                    bestScore = (441 * bestScore + 583 * beta) / 1024;
                 return bestScore;
+            }
             if (bestScore > alpha)
                 alpha = bestScore;
             futilityBase = bestScore + SearchParams.QsFutilityMargin;
@@ -6421,6 +6454,8 @@ public sealed class AlphaBetaSearch
         // here is relative to this ply and the store would need the root
         // distance folded in, which is what ToTT does but only for scores this
         // node actually searched for.
+        if (UseQsFailHighBlend && bestScore > beta && Math.Abs(bestScore) < TbScoreBound)
+            bestScore = (462 * bestScore + 562 * beta) / 1024;
         _tt.Store(board.ZobristKey, 0, ToTT(bestScore, ply), rawEval,
                   bestScore >= beta ? BoundType.LowerBound : BoundType.UpperBound,
                   bestMove, ttPv);

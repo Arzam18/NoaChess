@@ -1137,6 +1137,8 @@ public sealed class UciLoop
             _engine.UseAspRecentreLow = _options.AspRecentreLow;
         if (changed == "SingularDouble")
             _engine.UseSingularDouble = _options.SingularDouble;
+        if (changed == "QsFailHighBlend")
+            _engine.UseQsFailHighBlend = _options.QsFailHighBlend;
         if (changed == "SmpAspDiversify")
             _engine.UseSmpAspDiversify = _options.SmpAspDiversify;
         if (changed == "SmpVoteAll")
@@ -1145,6 +1147,10 @@ public sealed class UciLoop
             _engine.UseCutNodeLmr = _options.CutNodeLmr;
         if (changed == "CutNodeLmrTtPv")
             _engine.UseCutNodeLmrTtPv = _options.CutNodeLmrTtPv;
+        if (changed == "SingularRfp")
+            _engine.UseSingularRfp = _options.SingularRfp;
+        if (changed == "PvQuietPrune")
+            _engine.UsePvQuietPrune = _options.PvQuietPrune;
         if (changed == "FailLowCorrection")
             _engine.UseFailLowCorrection = _options.FailLowCorrection;
         if (changed == "DynamicAspiration")

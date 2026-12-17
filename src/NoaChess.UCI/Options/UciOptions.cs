@@ -76,7 +76,7 @@ public sealed class UciOptions
     // Percent multiplier on the clock optimum (see TimeManager.FromClock).
     public int TimeScale { get; private set; } = 100;
     // Move picker magnitudes (see MovePicker.CheckBonus / ThreatEscapeWeight).
-    public int PickerCheckBonus { get; private set; } = 16384;
+    public int PickerCheckBonus { get; private set; } = 4096;
     public int PickerThreatWeight { get; private set; } = 20;
     // Skip the between-search history halving on a ponderhit relaunch (see AlphaBetaSearch).
     public bool NoDecayOnRelaunch { get; private set; }
@@ -93,7 +93,7 @@ public sealed class UciOptions
     // Re-investigation of 2026-09-21 (see AlphaBetaSearch for each one).
     public bool HistoryPruneCounts { get; private set; }
     public bool NmpEvalR { get; private set; } = true;
-    public bool TtCutoffHistory { get; private set; } = true;
+    public bool TtCutoffHistory { get; private set; }
     public bool CutoffCountLmrAllNode { get; private set; }
     public bool PvWindowEarly { get; private set; } = true;
     public bool TtRule50Guard { get; private set; }
@@ -115,10 +115,13 @@ public sealed class UciOptions
     public bool AspFailHighReduce { get; private set; } = true;
     public bool AspRecentreLow { get; private set; } = true;
     public bool SingularDouble { get; private set; } = true;
+    public bool QsFailHighBlend { get; private set; } = true;
     public bool SmpAspDiversify { get; private set; }
     public bool SmpVoteAll { get; private set; }
-    public bool CutNodeLmr { get; private set; }
+    public bool CutNodeLmr { get; private set; } = true;
     public bool CutNodeLmrTtPv { get; private set; }
+    public bool SingularRfp { get; private set; } = true;
+    public bool PvQuietPrune { get; private set; }
     public bool FailLowCorrection { get; private set; }
     public bool DynamicAspiration { get; private set; }
     public bool HistoryBonus { get; private set; }
@@ -277,7 +280,7 @@ public sealed class UciOptions
         output.WriteLine("option name CaptureSeePruneDeep type check default false");
         output.WriteLine("option name CaptureSeeHistK type spin default 42 min 0 max 1024");
         output.WriteLine("option name TimeScale type spin default 100 min 50 max 200");
-        output.WriteLine("option name PickerCheckBonus type spin default 16384 min 0 max 65536");
+        output.WriteLine("option name PickerCheckBonus type spin default 4096 min 0 max 65536");
         output.WriteLine("option name PickerThreatWeight type spin default 20 min 0 max 100");
         output.WriteLine("option name NoDecayOnRelaunch type check default false");
         output.WriteLine("option name QsChecks type check default false");
@@ -291,7 +294,7 @@ public sealed class UciOptions
         output.WriteLine("option name GoodCaptureSlack type check default true");
         output.WriteLine("option name HistoryPruneCounts type check default false");
         output.WriteLine("option name NmpEvalR type check default true");
-        output.WriteLine("option name TtCutoffHistory type check default true");
+        output.WriteLine("option name TtCutoffHistory type check default false");
         output.WriteLine("option name CutoffCountLmrAllNode type check default false");
         output.WriteLine("option name PvWindowEarly type check default true");
         output.WriteLine("option name TtRule50Guard type check default false");
@@ -304,10 +307,13 @@ public sealed class UciOptions
         output.WriteLine("option name AspFailHighReduce type check default true");
         output.WriteLine("option name AspRecentreLow type check default true");
         output.WriteLine("option name SingularDouble type check default true");
+        output.WriteLine("option name QsFailHighBlend type check default true");
         output.WriteLine("option name SmpAspDiversify type check default false");
         output.WriteLine("option name SmpVoteAll type check default false");
-        output.WriteLine("option name CutNodeLmr type check default false");
+        output.WriteLine("option name CutNodeLmr type check default true");
         output.WriteLine("option name CutNodeLmrTtPv type check default false");
+        output.WriteLine("option name SingularRfp type check default true");
+        output.WriteLine("option name PvQuietPrune type check default false");
         output.WriteLine("option name FailLowCorrection type check default false");
         output.WriteLine("option name DynamicAspiration type check default false");
         output.WriteLine("option name HistoryBonus type check default false");
@@ -567,6 +573,9 @@ public sealed class UciOptions
             case "singulardouble" when bool.TryParse(value, out bool sdb):
                 SingularDouble = sdb;
                 return "SingularDouble";
+            case "qsfailhighblend" when bool.TryParse(value, out bool v_qsfailhighblend):
+                QsFailHighBlend = v_qsfailhighblend;
+                return "QsFailHighBlend";
             case "smpaspdiversify" when bool.TryParse(value, out bool sad):
                 SmpAspDiversify = sad;
                 return "SmpAspDiversify";
@@ -579,6 +588,12 @@ public sealed class UciOptions
             case "cutnodelmrttpv" when bool.TryParse(value, out bool cutLmrTtPv):
                 CutNodeLmrTtPv = cutLmrTtPv;
                 return "CutNodeLmrTtPv";
+            case "singularrfp" when bool.TryParse(value, out bool v_singularrfp):
+                SingularRfp = v_singularrfp;
+                return "SingularRfp";
+            case "pvquietprune" when bool.TryParse(value, out bool v_pvquietprune):
+                PvQuietPrune = v_pvquietprune;
+                return "PvQuietPrune";
             case "faillowcorrection" when bool.TryParse(value, out bool flc):
                 FailLowCorrection = flc;
                 return "FailLowCorrection";

@@ -15,7 +15,7 @@ namespace NoaChess.Engine;
 // finishing/cancelling one search before starting the next.
 public sealed class ChessEngine
 {
-    public const string Version = "6.7.10";
+    public const string Version = "6.7.13";
 
     private readonly AlphaBetaSearch _search = new(new ClassicalEvaluator());
 
@@ -472,6 +472,7 @@ public sealed class ChessEngine
             h.UseAspFailHighReduce = _search.UseAspFailHighReduce;
             h.UseAspRecentreLow = _search.UseAspRecentreLow;
             h.UseSingularDouble = _search.UseSingularDouble;
+            h.UseQsFailHighBlend = _search.UseQsFailHighBlend;
             h.UseSmpAspDiversify = _search.UseSmpAspDiversify;
             h.Profile = _search.Profile;
             h.UseOptimism = _search.UseOptimism;
@@ -495,6 +496,8 @@ public sealed class ChessEngine
             h.UseCaptureLmr = _search.UseCaptureLmr;
             h.UseCutNodeLmr = _search.UseCutNodeLmr;
             h.UseCutNodeLmrTtPv = _search.UseCutNodeLmrTtPv;
+            h.UseSingularRfp = _search.UseSingularRfp;
+            h.UsePvQuietPrune = _search.UsePvQuietPrune;
             h.UseStatScoreLmr = _search.UseStatScoreLmr;
             h.UseNodeTimeFactor = _search.UseNodeTimeFactor;
             h.UseEvalStabilityTime = _search.UseEvalStabilityTime;
@@ -968,6 +971,18 @@ public sealed class ChessEngine
         set => _search.UseCutNodeLmrTtPv = value;
     }
 
+    public bool UseSingularRfp
+    {
+        get => _search.UseSingularRfp;
+        set => _search.UseSingularRfp = value;
+    }
+
+    public bool UsePvQuietPrune
+    {
+        get => _search.UsePvQuietPrune;
+        set => _search.UsePvQuietPrune = value;
+    }
+
     public bool UseNodeTimeFactor
     {
         get => _search.UseNodeTimeFactor;
@@ -1069,6 +1084,12 @@ public sealed class ChessEngine
     {
         get => _search.UseSingularDouble;
         set => _search.UseSingularDouble = value;
+    }
+
+    public bool UseQsFailHighBlend
+    {
+        get => _search.UseQsFailHighBlend;
+        set => _search.UseQsFailHighBlend = value;
     }
 
     // The 2026-09-08 audit switches (see AlphaBetaSearch for each one).
