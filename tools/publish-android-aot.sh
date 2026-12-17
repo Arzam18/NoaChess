@@ -99,9 +99,22 @@ if [[ -z "$READELF" ]]; then
   exit 1
 fi
 
-if ! "$READELF" -h "$BINARY" | grep -q 'Machine:.*AArch64'; then
+# Capture the complete header before matching it. With `set -o pipefail`,
+# piping readelf directly to `grep -q` can report a false failure: grep exits
+# as soon as it finds the match, and readelf may then receive SIGPIPE.
+ELF_HEADER="$("$READELF" -h "$BINARY")"
+if ! grep -Eq 'Machine:[[:space:]]*AArch64' <<<"$ELF_HEADER"; then
   echo "error: output is not an AArch64 ELF executable." >&2
-  "$READELF" -h "$BINARY" >&2 || true
+  printf '%s\\n' "$ELF_HEADER" >&2
+  exit 1
+fi
+
+# Android NativeAOT commonly emits a position-independent executable (ET_DYN).
+# Accept both ET_DYN (PIE) and ET_EXEC while rejecting shared objects/other ELF
+# types that are not executable images.
+if ! grep -Eq 'Type:[[:space:]]*(DYN|EXEC)([[:space:]]|$)' <<<"$ELF_HEADER"; then
+  echo "error: output is not an executable ELF image (expected DYN/PIE or EXEC)." >&2
+  printf '%s\\n' "$ELF_HEADER" >&2
   exit 1
 fi
 
