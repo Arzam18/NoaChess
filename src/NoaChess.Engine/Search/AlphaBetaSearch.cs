@@ -1397,8 +1397,11 @@ public sealed class AlphaBetaSearch
     private bool _relaunch;
 
     // Shrink the mid-iteration overshoot allowance as threads are added, so
-    // the licence matches the stop granularity. No effect at one thread.
-    public bool UseSmpOvershootTaper = false;
+    // the licence matches the stop granularity. No effect at one thread. ON
+    // since v6.7.18: +8.4 +/- 5.6 Elo, LLR +3.15, H1 over 3,212 games at
+    // 20+0.2, two threads, two swapped-order instances pooled - the first
+    // measurement of this option at the clock, at any thread count.
+    public bool UseSmpOvershootTaper = true;
 
     // Suspend the easy-move cut when the fifty-move counter is high, which is
     // where conversion needs precision (see the easy-move block). Clock mode
@@ -1588,7 +1591,10 @@ public sealed class AlphaBetaSearch
     // the tree), and, after NmpEvalR shipped in v5.9.13 and turned the option
     // into a +4.1% node toll, flat again, +2.1 +/- 13.3 over 1,190 games on
     // 2026-09-23. The PV-node probes carry about 72% of NmpEvalR's saving.
-    public bool UseNmpNonPvOnly = false;
+    // ON since v6.7.16: +5.6 +/- 4.3 Elo, LLR +3.06, H1 over 6,155 games at
+    // 10+0.1, one thread, two swapped-order instances pooled - the first
+    // measurement of this option at the clock.
+    public bool UseNmpNonPvOnly = true;
     // NmpCutNodeOnly: the reference's own node condition, which is stricter
     // than "off the PV" - it nulls only at EXPECTED CUT nodes, so the all
     // nodes of a non-PV subtree keep their probes. Read with the shipped R
@@ -1636,8 +1642,11 @@ public sealed class AlphaBetaSearch
     // Order the root moves by the previous iteration's fail-soft scores
     // (best first, then by how close each came) instead of by the generic
     // picker every iteration. Bench at depth 12: +3.4% nodes, so the picker's
-    // order is the better one here; kept as an option for the record.
-    public bool UseRootScoreOrdering = false;
+    // order is the better one here; kept as an option for the record. ON
+    // since v6.7.17: +6.0 +/- 4.6 Elo, LLR +2.97, H1 over 5,659 games at
+    // 10+0.1, one thread, two swapped-order instances pooled - the node
+    // bench did not predict the clock result.
+    public bool UseRootScoreOrdering = true;
 
 
     // Late move pruning at EVERY depth (reference moveCountPruning), not only
@@ -1759,8 +1768,10 @@ public sealed class AlphaBetaSearch
     // the margin by 63 cp at p90 and 116 at p99; the term is live and 42
     // stays. 88% of those values are positive, so it mostly spares.
     // First form (75 per ply, no history term, |alpha| guard): -1.7 +/- 9.3,
-    // H0 over 2,610 fixed-node games, 2026-09-08.
-    public bool UseCaptureSeePruneDeep = false;
+    // H0 over 2,610 fixed-node games, 2026-09-08. This second form: ON since
+    // v6.7.15, +8.0 +/- 5.4 Elo, LLR +3.16, H1 over 3,908 games at 10+0.1,
+    // one thread, two swapped-order instances pooled.
+    public bool UseCaptureSeePruneDeep = true;
     public int CaptureSeeHistK = 42;
 
     // Continuation-keyed correction of the quiescence stand-pat. With the

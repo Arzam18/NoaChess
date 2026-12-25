@@ -55,23 +55,23 @@ public sealed class UciOptions
     public bool EasyMoveFiftyGuard { get; private set; } = true;
     // Break ties between equal-scored root moves in drawn positions (see AlphaBetaSearch).
     public bool DrawTieBreak { get; private set; }
-    public bool SmpOvershootTaper { get; private set; }
+    public bool SmpOvershootTaper { get; private set; } = true;
     // The 2026-09-08 audit switches (see AlphaBetaSearch for each one).
     public bool RepetitionAfterRoot { get; private set; }
     // The reference repetition rule only while the root is worse (see AlphaBetaSearch.UseRepetitionStrictWhenWorse).
     public bool RepetitionStrictWhenWorse { get; private set; } = true;
     // ...where "worse" also reads the previous search's score (see AlphaBetaSearch.RepetitionHintScore).
     public bool RepetitionSearchHint { get; private set; } = true;
-    public bool NmpNonPvOnly { get; private set; }
+    public bool NmpNonPvOnly { get; private set; } = true;
     public bool NmpCutNodeOnly { get; private set; }
     public bool TtEvalRefine { get; private set; } = true;
     public bool TtKeepMoveOnFailLow { get; private set; } = true;
-    public bool RootScoreOrdering { get; private set; }
+    public bool RootScoreOrdering { get; private set; } = true;
     public bool LmpAllDepths { get; private set; } = true;
     public bool QuietSeePrune { get; private set; } = true;
     public bool PriorFailLowBonus { get; private set; } = true;
     public bool HindsightDepth { get; private set; } = true;
-    public bool CaptureSeePruneDeep { get; private set; }
+    public bool CaptureSeePruneDeep { get; private set; } = true;
     public int CaptureSeeHistK { get; private set; } = 42;
     // Percent multiplier on the clock optimum (see TimeManager.FromClock).
     public int TimeScale { get; private set; } = 100;
@@ -264,20 +264,20 @@ public sealed class UciOptions
         output.WriteLine("option name TtNoPvCutoff type check default true");
         output.WriteLine("option name EasyMoveFiftyGuard type check default true");
         output.WriteLine("option name DrawTieBreak type check default false");
-        output.WriteLine("option name SmpOvershootTaper type check default false");
+        output.WriteLine("option name SmpOvershootTaper type check default true");
         output.WriteLine("option name RepetitionAfterRoot type check default false");
         output.WriteLine("option name RepetitionStrictWhenWorse type check default true");
         output.WriteLine("option name RepetitionSearchHint type check default true");
-        output.WriteLine("option name NmpNonPvOnly type check default false");
+        output.WriteLine("option name NmpNonPvOnly type check default true");
         output.WriteLine("option name NmpCutNodeOnly type check default false");
         output.WriteLine("option name TtEvalRefine type check default true");
         output.WriteLine("option name TtKeepMoveOnFailLow type check default true");
-        output.WriteLine("option name RootScoreOrdering type check default false");
+        output.WriteLine("option name RootScoreOrdering type check default true");
         output.WriteLine("option name LmpAllDepths type check default true");
         output.WriteLine("option name QuietSeePrune type check default true");
         output.WriteLine("option name PriorFailLowBonus type check default true");
         output.WriteLine("option name HindsightDepth type check default true");
-        output.WriteLine("option name CaptureSeePruneDeep type check default false");
+        output.WriteLine("option name CaptureSeePruneDeep type check default true");
         output.WriteLine("option name CaptureSeeHistK type spin default 42 min 0 max 1024");
         output.WriteLine("option name TimeScale type spin default 100 min 50 max 200");
         output.WriteLine("option name PickerCheckBonus type spin default 4096 min 0 max 65536");

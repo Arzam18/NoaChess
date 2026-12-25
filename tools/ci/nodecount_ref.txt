@@ -1,5 +1,16 @@
-180042
+180064
 
+# 6.7.18: SmpOvershootTaper on by default, no change (the option has no effect at the single-
+# thread count this bench runs at; its tree is still 180064, same as 6.7.17).
+# Regenerated 2026-12-23 against the 6.7.17 tree (180064: RootScoreOrdering on by default, root
+# moves ordered by the previous iteration's fail-soft scores instead of by the generic picker;
+# 174908 at the 6.7.16 default).
+# Regenerated 2026-12-23 against the 6.7.16 tree (174908: NmpNonPvOnly on by default, null-move
+# pruning restricted off the principal variation;
+# 175924 at the 6.7.15 default).
+# Regenerated 2026-12-22 against the 6.7.15 tree (175924: CaptureSeePruneDeep on by default, SEE
+# pruning of captures at every depth scaled by capture history;
+# 180042 at the 6.7.14 default).
 # Regenerated 2026-12-22 against the 6.7.14 tree (180042: PriorFailLowBonus on by default, a quiet
 # move whose parent failed low earns butterfly and continuation history;
 # 141841 at the 6.7.11 through 6.7.13 defaults).
